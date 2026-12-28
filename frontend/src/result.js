@@ -54,7 +54,9 @@ export function renderResult({ chart, reading }) {
   document.getElementById("reading").replaceChildren(
     ...READINGS.map(([key, title]) => {
       const section = make("section", `reading-item ${key}`);
-      section.append(make("h2", "", title), make("p", "", reading[key]));
+      // 운세는 빈 줄로 나뉜 두 문단(사주 근거, 생활 사례)으로 옵니다
+      const paragraphs = reading[key].trim().split(/\n\s*\n/);
+      section.append(make("h2", "", title), ...paragraphs.map((text) => make("p", "", text)));
       return section;
     }),
   );
