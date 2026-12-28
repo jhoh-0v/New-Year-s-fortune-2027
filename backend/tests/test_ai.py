@@ -81,3 +81,12 @@ def test_total_timeout(call, monkeypatch):
 
     res = call(handler)
     assert (res.status_code, res.json()["error"]["code"]) == (504, "AI_TIMEOUT")
+
+
+@pytest.mark.parametrize("header, expected", [("7", "7"), (None, "30")])
+def test_rate_limit_is_forwarded(call, header, expected):
+    headers = {"Retry-After": header} if header else {}
+    body = {"error": {"code": "RATE_LIMITED"}}
+    res = call(lambda request: httpx.Response(429, json=body, headers=headers))
+    assert (res.status_code, res.json()["error"]["code"]) == (429, "RATE_LIMITED")
+    assert res.headers["Retry-After"] == expected

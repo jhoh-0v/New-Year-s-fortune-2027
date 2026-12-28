@@ -9,7 +9,7 @@ python -m venv .venv
 ```
 
 - API: `POST http://localhost:8080/api/v1/fortunes` (문서: `http://localhost:8080/docs`)
-- AI 서버 주소는 환경 변수 `AI_BASE_URL`(기본 `http://localhost:8000`). AI 서버가 없으면 `503 AI_UNAVAILABLE`.
+- AI 서버 주소는 환경 변수 `AI_BASE_URL`(기본 `http://127.0.0.1:8000`). AI 서버가 없으면 `503 AI_UNAVAILABLE`.
 - AI 서버가 준비되기 전에는 다른 창에서 가짜 서버를 켠다.
 
 ```powershell
@@ -17,6 +17,12 @@ python -m venv .venv
 ```
 
 - 오류 화면 확인: 가짜 서버를 켜기 전에 `$env:FAKE_AI_MODE="insufficient"` (`invalid`, `down`, `slow`, `ok`)
+
+## 실제 AI 서버와 연결
+
+`ai/` 폴더의 실행법은 [AI README](../ai/README.md)를 따른다. API 키 없이 연동만 확인할 때는 `FORTUNE_MODE=local`로 켠다. 가짜 서버는 끄고 실행한다.
+
+AI 서버를 다른 컴퓨터에 두면 양쪽에 같은 `AI_INTERNAL_TOKEN` 환경 변수를 설정한다.
 
 ## 구현 과정
 

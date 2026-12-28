@@ -34,7 +34,10 @@ def handle_invalid_input(request: Request, exc: InvalidInput) -> JSONResponse:
 @app.exception_handler(AIError)
 def handle_ai_error(request: Request, exc: AIError) -> JSONResponse:
     error = {"code": exc.code, "field": None, "message": exc.message}
-    return JSONResponse(status_code=exc.status, content={"error": error})
+    headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+    return JSONResponse(
+        status_code=exc.status, content={"error": error}, headers=headers
+    )
 
 
 @app.post("/api/v1/fortunes", response_model=FortuneResponse)
