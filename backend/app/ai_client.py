@@ -31,13 +31,13 @@ class AIError(Exception):
         self.status, self.message = ERRORS[code]
 
 
-def create_client() -> httpx.AsyncClient:
+def create_client(*, transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
     # 내부망 호출이므로 시스템 프록시 설정은 쓰지 않는다. 전체 시간 제한은 아래에서 건다.
     headers = {}
     if AI_INTERNAL_TOKEN:
         headers["Authorization"] = f"Bearer {AI_INTERNAL_TOKEN}"
     return httpx.AsyncClient(
-        base_url=AI_BASE_URL, headers=headers, timeout=None, trust_env=False
+        base_url=AI_BASE_URL, headers=headers, timeout=None, trust_env=False, transport=transport
     )
 
 

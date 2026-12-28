@@ -1,0 +1,17 @@
+.env*
+**/.env*
+.venv/
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/tests/
+tests/
+frontend/dist/
+backend/fake_ai.py
+backend/try.py
+ai/example.json
+ai/uv.lock
+ai/pyproject.toml
+**/*.log

@@ -2,9 +2,45 @@
 
 양력 생년월일과 태어난 시각을 입력하면 **내 사주로 보는 2027년의 흐름과 실천할 일 한 가지**를 알려주는 한국어 웹 서비스다. 백엔드가 사주 네 기둥을 계산하고, AI는 검색 증강 생성(RAG)으로 관련 명리 자료를 찾아 풀이를 작성한다.
 
-> **팀 개발 규격 v0.2 · 초안**
+> **팀 개발 규격 v0.3 · 통합판**
 >
-> 세 명이 같은 예시로 개발을 시작할 수 있도록 첫 버전의 범위와 연동 방식을 제안한다. [AI 서버 실행법과 실제 풀이 예시](ai/README.md)를 확인할 수 있다.
+> [프론트엔드](frontend/README.md) · [백엔드](backend/README.md) · [AI와 풀이 예시](ai/README.md)
+
+## 통합 실행
+
+저장소 루트에서 [uv](https://docs.astral.sh/uv/)와 Node.js 24를 사용한다. 기본 Python은 Vercel과 같은 3.12로 고정했다. 로컬 서버는 3.11에서도 동작한다.
+
+먼저 프론트엔드를 빌드하고 테스트한다. Python 테스트는 로컬 자료와 모의 응답을 사용하므로 Jitda 키가 필요 없다.
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend test
+npm --prefix frontend run build
+uv run --no-project --with-requirements requirements.txt --with-requirements backend/requirements.txt python -m pytest -q
+```
+
+첫 번째 PowerShell에서 AI를 시작한다. `local`은 외부 호출 없이 RAG 자료와 미리 작성한 사례로 풀이를 제공한다. 실제 생성을 사용하려면 [AI 설정](ai/README.md)에 따라 `ai/.env`에 키를 넣고 첫 줄을 `$env:FORTUNE_MODE = "jitda"`로 바꾼다.
+
+```powershell
+$env:FORTUNE_MODE = "local"
+uv run --project ai --frozen uvicorn fortune.main:app --app-dir ai --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
+```
+
+두 번째 PowerShell에서 백엔드를 시작하고 [통합 화면](http://127.0.0.1:8080)을 연다. 이 모드에서는 백엔드가 `frontend/dist`와 공개 API를 같은 주소에서 제공한다.
+
+```powershell
+$env:SERVE_FRONTEND = "1"
+uv run --no-project --with-requirements backend/requirements.txt python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8080 --no-proxy-headers --no-access-log
+```
+
+프론트 수정 사항을 실시간으로 보려면 [백엔드 개발 모드](backend/README.md)로 실행하고 별도 창에서 `npm --prefix frontend run dev`를 실행한다. Vite가 접속한 사용자의 IP를 백엔드에 전달한다.
+
+## Vercel 배포
+
+- 프로젝트 루트는 이 저장소의 최상위 폴더다. [vercel.json](vercel.json)이 Vite 빌드 결과를 정적 파일로 제공하고 [Python 함수](api/v1/fortunes.py)가 `POST /api/v1/fortunes`를 처리한다.
+- 함수 안에서 백엔드가 AI를 직접 호출한다. 별도 AI 서버 주소나 내부 포트를 설정할 필요가 없다. RAG 자료는 함수에 포함한다.
+- Vercel의 **Production** 환경에 `JITDA_API_KEY`를 **Sensitive**로 등록한 다음 `vercel deploy --prod`로 배포한다. 키는 프론트엔드 변수에 넣지 않는다. 모델을 호출하지 않는 테스트 배포에는 `FORTUNE_MODE=local`을 사용한다.
+- IP당 분당 5회 제한은 실행 중인 함수 인스턴스별로 적용된다. 인스턴스 전체에서 동일한 한도가 필요하면 공용 저장소나 플랫폼의 요청 제한 기능을 사용한다.
 
 ## 1. 사용자가 경험하는 흐름
 
@@ -24,7 +60,7 @@
 
 **사주 계산은 백엔드 한 곳에서만 수행한다.** AI는 전달받은 간지를 그대로 사용하고, 프론트엔드는 응답 필드를 화면에 배치한다.
 
-로컬 개발 시 프론트엔드(`5173`)는 `/api` 요청을 백엔드(`8080`)로 전달한다. 백엔드는 `AI_BASE_URL`(로컬 기본값 `http://localhost:8000`)로 AI 서버를 호출한다. 브라우저에서 AI 서버나 모델 API를 직접 호출하지 않는다.
+로컬 개발 시 프론트엔드(`5173`)는 `/api` 요청을 백엔드(`8080`)로 전달한다. 백엔드는 `AI_BASE_URL`(로컬 기본값 `http://127.0.0.1:8000`)로 AI 서버를 호출한다. 브라우저에서 AI 서버나 모델 API를 직접 호출하지 않는다.
 
 ## 3. 한 건으로 맞춰 보는 API 규격
 
@@ -121,7 +157,7 @@
 
 - 모델·임베딩 API 키는 AI 서버 환경 변수로만 관리한다. 키, 실제 `.env`, 배포 권한이 없는 원문과 색인은 Git에 올리지 않는다.
 - 생년월일시, 원국, 풀이, 프롬프트를 URL·로그·분석 도구·DB에 남기지 않는다. 공개 응답에는 `Cache-Control: no-store`를 적용한다. 장애 추적에는 임의 요청 ID, 처리 시간, 오류 코드만 쓴다.
-- `main`에서 `feat/frontend-form`, `feat/backend-chart`, `feat/ai-retrieval`처럼 작업별 브랜치를 만든다. API나 계산 기준을 바꿀 때는 이 문서의 예시와 테스트를 같은 PR에서 수정하고 영향을 받는 담당자와 확인한다.
+- `main`에서 `feat/frontend-form`, `feat/backend-chart`, `feat/ai-rag`처럼 작업별 브랜치를 만든다. `feat/integration`에서 세 파트를 함께 검증한다. API나 계산 기준을 바꿀 때는 이 문서의 예시와 테스트를 같은 PR에서 수정하고 영향을 받는 담당자와 확인한다.
 
 ## 6. 첫 통합 완료 조건
 

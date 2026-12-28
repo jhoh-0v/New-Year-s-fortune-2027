@@ -47,9 +47,9 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=120, m
 Action = Annotated[str, StringConstraints(strip_whitespace=True, min_length=12, max_length=140)]
 
 # Technical names are explained by the server. The generated follow-up
-# should stay in everyday Korean. "일주일" is a normal expression.
+# should stay in everyday Korean. Keep durations like "3일간" and "일주일간".
 JARGON = re.compile(
-    r"[\u3400-\u9fff]|일주(?!일)|일간|월지|명식|원국|정미년|사주|천간|지장간|십성|"
+    r"[\u3400-\u9fff]|일주(?!일)|(?<!\d)(?<!일주)일간|월지|명식|원국|정미년|사주|천간|지장간|십성|"
     r"용신|격국|오행|합충|축미충|오미합|자미해|미술파|삼합|삼형|육합|정임합|"
     r"(?<![가-힣])(?:비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인)"
     r"(?=이|가|은|는|과|으로|의|도|을|를|\s|$)"

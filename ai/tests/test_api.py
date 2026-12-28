@@ -237,6 +237,21 @@ async def test_hard_to_read_or_unsafe_output_is_rejected(key, invalid, draft, ex
         assert_error(await client.post(PATH, json=example), 502, "INVALID_AI_RESPONSE")
 
 
+@pytest.mark.parametrize("period", ["3일간", "일주일간", "일주일 동안"])
+async def test_duration_is_not_jargon(period, draft, example):
+    draft["action"] = f"이번 주에 지출 내역을 {period} 기록해 보세요."
+    async with server(lambda req: completion(draft)) as client:
+        response = await client.post(PATH, json=example)
+    assert response.status_code == 200
+    assert response.json()["action"] == draft["action"]
+
+
+async def test_technical_day_stem_is_still_rejected(draft, example):
+    draft["action"] = "이번 주에는 일간의 특성을 먼저 살펴보세요."
+    async with server(lambda req: completion(draft)) as client:
+        assert_error(await client.post(PATH, json=example), 502, "INVALID_AI_RESPONSE")
+
+
 @pytest.mark.parametrize("bad_id", ["invented", "a-갑-c", "d-을유-w", ""])
 async def test_wrong_topic_or_unretrieved_source(bad_id, example, draft):
     draft["wealth"]["chunkIds"] = [draft["wealth"]["chunkIds"][0], bad_id]

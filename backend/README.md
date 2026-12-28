@@ -1,11 +1,14 @@
 # backend
 
+Python 3.11 이상이 필요하다. 팀 기준은 Python 3.12다. 아래 개발 모드는 저장소 루트의 `.python-version`을 읽는 uv를 사용한다. 프론트 빌드 결과까지 함께 제공하려면 [통합 실행](../README.md#통합-실행)을 따른다.
+
 ```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m uvicorn app.main:app --port 8080 --reload --no-access-log
+Set-Location backend
+uv venv --python 3.12
+uv pip install -r requirements.txt
 .venv\Scripts\python -m pytest
+$env:SERVE_FRONTEND = "0"
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
 ```
 
 - API: `POST http://localhost:8080/api/v1/fortunes` (문서: `http://localhost:8080/docs`)
@@ -28,7 +31,7 @@ AI 서버를 다른 컴퓨터에 두면 양쪽에 같은 `AI_INTERNAL_TOKEN` 환
 
 - IP당 1분에 5회(`RATE_LIMIT_PER_MINUTE`로 변경). 넘으면 `429 RATE_LIMITED`와 `Retry-After`. 입력 오류는 세지 않는다.
 - 제한 기록은 메모리에 있어 서버를 다시 켜면 초기화되고, 프로세스를 여러 개 띄우면 각각 따로 센다.
-- 프록시 뒤에 두면 프록시가 `X-Forwarded-For`를 보내야 사용자별로 센다. uvicorn은 기본으로 `127.0.0.1` 프록시만 믿는다. 로컬 Vite 프록시는 `xfwd: true`가 없으면 모두 같은 IP가 된다.
+- 개발 모드에서는 Vite가 전달한 `X-Forwarded-For`를 사용한다. 위 실행 명령은 로컬 프록시만 신뢰한다. Vercel 함수에서는 플랫폼이 설정한 `X-Vercel-Forwarded-For`를 사용한다.
 - 로그에는 요청 ID, 상태, 처리 시간, 오류 코드만 남긴다. 예상하지 못한 오류는 `500 INTERNAL_ERROR`(팀 규격에 없는 코드).
 - 모든 응답에 `Cache-Control: no-store`를 붙인다.
 
@@ -49,5 +52,4 @@ AI 서버를 다른 컴퓨터에 두면 양쪽에 같은 `AI_INTERNAL_TOKEN` 환
 
 ### 남은 일
 
-- [ ] 6단계: 프런트·AI 서버와 실제 연동, 배포
 - [ ] 테스트에 쓴 절입 시각을 한국천문연구원 자료와 대조
