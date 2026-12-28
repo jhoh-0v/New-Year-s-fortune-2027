@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="내 사주로 보는 2027년의 흐름과 실천할 일 한 가지">
+  <title>2027년 신년 운세</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <p id="mock-notice" class="notice" hidden>예시 데이터로 실행 중입니다. 입력한 생일로 계산한 결과가 아닙니다.</p>
+
+  <!-- 입력 화면 (풀이 중에도 그대로 보입니다) -->
+  <main id="input-screen" class="input-layout">
+    <section class="intro">
+      <h1>2027년 신년 운세</h1>
+      <p>한 해의 흐름과 실천할 일 한 가지를 알려 드립니다.</p>
+    </section>
+
+    <section class="form-area">
+      <!-- 생년월일이 주소에 남지 않도록 input에 name을 붙이지 않습니다 -->
+      <form id="fortune-form" method="post" novalidate>
+        <div class="field">
+          <label for="birthDate">생년월일</label>
+          <p id="birthDate-hint" class="hint">양력 기준, 숫자 8자리 (예: 2000-01-07)</p>
+          <input id="birthDate" type="text" inputmode="numeric" maxlength="10" autocomplete="off"
+                 required aria-describedby="birthDate-hint birthDate-error">
+          <p id="birthDate-error" class="field-error"></p>
+        </div>
+
+        <div class="field">
+          <label for="birthTime">태어난 시각</label>
+          <p id="birthTime-hint" class="hint">한국 표준시 기준, 24시간제 4자리 (예: 12:30)</p>
+          <input id="birthTime" type="text" inputmode="numeric" maxlength="5" autocomplete="off"
+                 required aria-describedby="birthTime-hint birthTime-error">
+          <p id="birthTime-error" class="field-error"></p>
+        </div>
+
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+        <button id="submit" class="primary" type="submit">2027년 풀이 보기</button>
+        <p id="progress" class="progress" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <!-- 결과 화면 -->
+  <main id="result-screen" class="result" hidden>
+    <header class="result-header">
+      <h1 id="result-title" tabindex="-1"></h1>
+      <button id="restart" class="secondary" type="button">다시 입력</button>
+    </header>
+
+    <div class="result-layout">
+      <section class="chart" aria-labelledby="chart-title">
+        <h2 id="chart-title">사주 원국</h2>
+        <div id="pillars" class="pillars"></div>
+      </section>
+      <div id="reading" class="reading"></div>
+    </div>
+
+    <p class="disclaimer">전통 명리 해석을 바탕으로 한 재미용 콘텐츠입니다.</p>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
