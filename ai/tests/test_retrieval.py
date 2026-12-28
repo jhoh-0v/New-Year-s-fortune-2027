@@ -5,8 +5,8 @@ import re
 import pytest
 
 from fortune.config import ROOT
-from fortune.generator import local_preview, verify
-from fortune.models import BRANCHES, GANJI, JARGON, STEMS, TOPICS, UNSUITABLE, Chart
+from fortune.generator import assemble
+from fortune.models import BRANCHES, GANJI, JARGON, STEMS, TOPICS, UNSUITABLE, Chart, Reading
 from fortune.saju import BRANCH_PATTERNS, TEN_GODS, interpret, ten_god
 
 
@@ -24,10 +24,41 @@ def test_context_ranking_can_surface_every_note(index, example):
     assert not remaining
 
 
-def test_readme_matches_api(example):
+def test_readme_matches_api(example, chart, explanations):
     text = (ROOT.parent / "README.md").read_text(encoding="utf-8")
     blocks = [json.loads(s) for s in re.findall(r"\x60{3}json\s+(.*?)\x60{3}", text, re.S)]
-    assert example == next(d["chart"] for d in blocks if "chart" in d)
+    response = next(d for d in blocks if "chart" in d)
+    assert example == response["chart"]
+    actual = Reading.model_validate(response["reading"]).model_dump()
+    guide = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert all(value in guide for value in actual.values())
+    for topic, reason in explanations.for_chart(chart).opening.items():
+        assert actual[topic].split("\n\n")[0] == reason
+
+
+def test_no_unmatched_birth_pillar_in_explanation(chart, explanations):
+    before = explanations.for_chart(chart)
+    assert "기묘" in before.opening["wealth"]
+    assert "정축" in before.opening["overview"]
+    chart.pillars.year = "병인"
+    chart.pillars.month = "신묘"
+    after = explanations.for_chart(chart)
+    assert "기묘" not in after.opening["wealth"]
+    assert "정축" not in after.opening["overview"]
+    assert "신묘" in after.opening["career"]
+    assert "다시 나타나요" not in after.opening["overview"]
+
+
+def test_offline_scenes_cover_all_branches(explanations, chart, index):
+    seen = {t: set() for t in TOPICS}
+    for pair in sorted(GANJI):
+        chart.pillars.day = chart.pillars.month = chart.pillars.hour = pair
+        plan = explanations.for_chart(chart)
+        ev = index.search(interpret(chart))
+        assemble(plan, plan.scenes, ev["overview"][0].action)
+        for topic, scene in plan.scenes.items():
+            seen[topic].add(scene)
+    assert [len(seen[t]) for t in TOPICS] == [10, 12, 12, 12]
 
 
 def test_year_rule_and_reference_table(index):
@@ -75,10 +106,11 @@ def test_every_source_is_complete_and_plain(index):
 
 
 @pytest.mark.parametrize("day", sorted(GANJI))
-def test_all_day_month_combinations(day, example, index):
+def test_all_day_month_combinations(day, example, index, explanations):
     for month in sorted(GANJI):
         example["pillars"].update(day=day, month=month)
-        ctx = interpret(Chart.model_validate(example))
+        chart = Chart.model_validate(example)
+        ctx = interpret(chart)
         evidence = index.search(ctx)
         for topic, rows in evidence.items():
             assert len(rows) == 3
@@ -86,16 +118,31 @@ def test_all_day_month_combinations(day, example, index):
             assert all(r.topic == topic for r in rows)
             if rows[2].source == "patterns":
                 assert rows[2].key in ctx.patterns
-        reading = verify(local_preview(evidence), evidence)
-        assert len(reading.action) <= 60
+        plan = explanations.for_chart(chart)
+        reading = assemble(plan, plan.scenes, evidence["overview"][0].action)
+        assert len(reading.action) <= 140
+        assert day in reading.overview and "정미년" in reading.overview
+        assert month in reading.career and day in reading.relationships
+        assert chart.pillars.hour in reading.wealth
+        for topic in TOPICS:
+            reason, scene = getattr(reading, topic).split("\n\n")
+            assert len(reason) >= 65 and len(scene) >= 70
+            assert not JARGON.search(scene)
 
 
-def test_third_source_changes_with_birth_hour(chart, index):
+def test_third_source_changes_with_birth_hour(chart, index, explanations):
     before = index.search(interpret(chart))
+    noon = explanations.for_chart(chart)
     assert before["wealth"][2].key == "오미합"
     chart.pillars.hour = "갑자"
     after = index.search(interpret(chart))
+    midnight = explanations.for_chart(chart)
     assert before["wealth"][2].id != after["wealth"][2].id
+    assert "경오" in noon.opening["wealth"] and "짝을 이루는" in noon.opening["wealth"]
+    assert "경오" not in midnight.opening["wealth"] and "갑자" in midnight.opening["wealth"]
+    assert "짝을 이루는" not in midnight.opening["wealth"]
+    assert noon.scenes["wealth"] != midnight.scenes["wealth"]
+    assert noon.opening["career"] == midnight.opening["career"]
 
 
 @pytest.mark.parametrize(

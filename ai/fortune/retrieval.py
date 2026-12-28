@@ -11,7 +11,7 @@ from .errors import ServiceError
 from .models import TOPICS
 from .saju import BRANCH_PATTERNS, MAIN_STEM, Context, ten_god
 
-VERSION = "2027.1"
+VERSION = "2027.2"
 # Field-specific priorities for the third, contextual citation. These are editorial
 # weights, not strength estimates or claims about the importance of a pillar.
 # Values for each topic: seasonal note, year, month, day, hour.

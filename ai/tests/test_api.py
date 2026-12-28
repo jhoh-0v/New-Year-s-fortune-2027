@@ -7,7 +7,7 @@ import pytest
 
 from fortune import generator
 from fortune.config import Settings
-from fortune.generator import JITDA_URL, local_preview
+from fortune.generator import JITDA_URL
 from fortune.main import create_app
 from fortune.models import TOPICS, Reading
 from fortune.retrieval import Index
@@ -43,8 +43,19 @@ async def server(handler=None, settings=None, ip="127.0.0.1", index=None):
 
 
 @pytest.fixture
-def draft(index, chart):
-    return local_preview(index.search(interpret(chart))).model_dump()
+def draft(index, chart, explanations):
+    evidence = index.search(interpret(chart))
+    scenes = explanations.for_chart(chart).scenes
+    return {
+        **{
+            topic: {
+                "text": scenes[topic],
+                "chunkIds": [c.id for c in evidence[topic][:2]],
+            }
+            for topic in TOPICS
+        },
+        "action": evidence["overview"][0].action,
+    }
 
 
 def completion(output):
@@ -71,7 +82,11 @@ def assert_error(response, status, code):
     assert "test-only" not in response.text
 
 
-async def test_model_receives_chart_and_only_selected_sources(example, draft, caplog):
+async def test_model_receives_chart_and_only_selected_sources(
+    example, draft, caplog, chart, explanations
+):
+    plan = explanations.for_chart(chart)
+
     def jitda(request):
         assert request.method == "POST" and str(request.url) == JITDA_URL
         assert request.headers["Authorization"] == "Bearer test-only"
@@ -80,6 +95,8 @@ async def test_model_receives_chart_and_only_selected_sources(example, draft, ca
         assert [m["role"] for m in body["messages"]] == ["system", "user"]
         data = json.loads(body["messages"][1]["content"])
         assert data["chart"] == example
+        assert data["opening"] == plan.opening
+        assert data["scenes"] == plan.scenes
         assert all(len(data["sources"][topic]) == 3 for topic in TOPICS)
         assert "birthDate" not in request.content.decode()
         return completion(draft)
@@ -90,7 +107,8 @@ async def test_model_receives_chart_and_only_selected_sources(example, draft, ca
     assert response.headers["Cache-Control"] == "no-store"
     reading = Reading.model_validate(response.json())
     assert reading.action == draft["action"]
-    assert reading.overview == draft["overview"]["text"]
+    for topic in TOPICS:
+        assert getattr(reading, topic).split("\n\n") == [plan.opening[topic], draft[topic]["text"]]
     assert "chunkIds" not in response.text
     assert "test-only" not in caplog.text and reading.action not in caplog.text
 
@@ -192,14 +210,22 @@ async def test_total_timeout(monkeypatch, example):
     ("key", "invalid"),
     [
         ("action", " "),
-        ("action", "먼저 적어 보세요. 다시 읽어 보세요."),
-        ("action", "한" * 61),
+        ("action", "먼저 적어 보세요. 다시 읽어 보세요. 그리고 한번 더 보세요."),
+        ("action", "한" * 141),
         ("career", "상관이 강해서 월지에 영향이 생겨요."),
         ("relationships", "안녕하세요. 반가워요. 잘 부탁해요."),
         ("wealth", "원금과 수익을 보장해요."),
         ("wealth", "<b>올해는 잘 될 거예요.</b>"),
-        ("overview", "2026년에는 기회가 생겨요."),
+        ("overview", "2026년에는 기회가 생겨요. " * 5),
         ("overview", "올해는 甲子일주가 유리해요."),
+        ("overview", "누구에게나 멋진 기회가 찾아올 거예요. 긍정적으로 생각하세요."),
+        ("relationships", "지지의 합충과 십성이 중요한 이유예요. " * 4),
+        ("wealth", "사람들과 함께 노력하면 반드시 수익을 보장받아요. " * 3),
+        (
+            "career",
+            "여러 번 시도할 때에야 솜씨가 늘어난다는 사실을 차근차근 떠올려 보면서 " * 3
+            + "계획을 정해 보세요.",
+        ),
     ],
 )
 async def test_hard_to_read_or_unsafe_output_is_rejected(key, invalid, draft, example):
@@ -213,7 +239,7 @@ async def test_hard_to_read_or_unsafe_output_is_rejected(key, invalid, draft, ex
 
 @pytest.mark.parametrize("bad_id", ["invented", "a-갑-c", "d-을유-w", ""])
 async def test_wrong_topic_or_unretrieved_source(bad_id, example, draft):
-    draft["wealth"]["chunkIds"] = [bad_id]
+    draft["wealth"]["chunkIds"] = [draft["wealth"]["chunkIds"][0], bad_id]
     async with server(lambda req: completion(draft)) as client:
         assert_error(await client.post(PATH, json=example), 502, "INVALID_AI_RESPONSE")
 

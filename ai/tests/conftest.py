@@ -3,6 +3,7 @@ import json
 import pytest
 
 from fortune.config import ROOT
+from fortune.explanations import Explanations
 from fortune.models import Chart
 from fortune.retrieval import Index
 
@@ -25,3 +26,8 @@ def chart(example):
 @pytest.fixture(scope="session")
 def index():
     return Index.load()
+
+
+@pytest.fixture(scope="session")
+def explanations():
+    return Explanations()

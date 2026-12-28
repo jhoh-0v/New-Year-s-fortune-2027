@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings
 from .errors import ERRORS, ErrorBody, ErrorDetail, ServiceError, documented_errors
+from .explanations import Explanations
 from .generator import generate
 from .models import Chart, Reading
 from .retrieval import Index
@@ -36,6 +37,7 @@ def create_app(
 ) -> FastAPI:
     settings = settings or Settings.load()
     index = index or Index.load()
+    explanations = Explanations()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -90,7 +92,9 @@ def create_app(
     @api.post("/internal/v1/readings", responses=documented_errors(), summary="2027년 사주 풀이")
     async def readings(chart: Chart, request: Request) -> Reading:
         evidence = index.search(interpret(chart))
-        return await generate(settings, request.app.state.client, chart, evidence)
+        return await generate(
+            settings, request.app.state.client, chart, evidence, explanations.for_chart(chart)
+        )
 
     return api
 
