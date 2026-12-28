@@ -9,4 +9,31 @@ python -m venv .venv
 ```
 
 - API: `POST http://localhost:8080/api/v1/fortunes` (문서: `http://localhost:8080/docs`)
-- `reading`은 AI 연동 전까지 입력과 무관한 예시 값이다.
+- AI 서버 주소는 환경 변수 `AI_BASE_URL`(기본 `http://localhost:8000`). AI 서버가 없으면 `503 AI_UNAVAILABLE`.
+- AI 서버가 준비되기 전에는 다른 창에서 가짜 서버를 켠다.
+
+```powershell
+.venv\Scripts\python -m uvicorn fake_ai:app --port 8000
+```
+
+- 오류 화면 확인: 가짜 서버를 켜기 전에 `$env:FAKE_AI_MODE="insufficient"` (`invalid`, `down`, `slow`, `ok`)
+
+## 구현 과정
+
+| 단계 | 내용 | 주요 파일 |
+| --- | --- | --- |
+| 1. 뼈대 | FastAPI로 `POST /api/v1/fortunes` 구성 | `app/main.py`, `app/schemas.py` |
+| 2. 입력 검증 | 날짜·시각 형식, 1901년 이후, 미래 시각 거절, `INVALID_INPUT` 오류 | `app/validation.py` |
+| 3. 사주 계산 | `lunar-python`으로 네 기둥 계산 후 한글 변환 | `app/chart.py` |
+| 4. AI 연동 | `chart`를 AI 서버에 전달, 응답 검증, 전체 30초 제한, 오류 4종 처리 | `app/ai_client.py`, `fake_ai.py` |
+
+### 라이브러리 보정
+
+- `lunar-python`의 절입 시각은 중국 표준시 기준이라, 연주·월주는 한국 시각에서 1시간을 빼고 계산한다.
+- 라이브러리는 23시대 시주에 다음 날 일간을 쓰므로, 프로젝트 규격(해당 날짜의 일간)대로 시주를 직접 계산한다.
+
+### 남은 일
+
+- [ ] 5단계: 호출량 제한(429), `Cache-Control: no-store`, 개인정보 없는 로그
+- [ ] 6단계: 프런트·AI 서버와 실제 연동, 배포
+- [ ] 테스트에 쓴 절입 시각을 한국천문연구원 자료와 대조

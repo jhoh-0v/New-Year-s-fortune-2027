@@ -1,11 +1,16 @@
 from datetime import datetime
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, get_ai_client
 from app.validation import InvalidInput, parse_birth
+from fake_ai import app as fake_ai_app
 
+app.dependency_overrides[get_ai_client] = lambda: httpx.AsyncClient(
+    transport=httpx.ASGITransport(app=fake_ai_app), base_url="http://ai"
+)
 client = TestClient(app)
 URL = "/api/v1/fortunes"
 
