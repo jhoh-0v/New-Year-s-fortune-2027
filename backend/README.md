@@ -4,7 +4,7 @@
 cd backend
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m uvicorn app.main:app --port 8080 --reload
+.venv\Scripts\python -m uvicorn app.main:app --port 8080 --reload --no-access-log
 .venv\Scripts\python -m pytest
 ```
 
@@ -24,6 +24,14 @@ python -m venv .venv
 
 AI 서버를 다른 컴퓨터에 두면 양쪽에 같은 `AI_INTERNAL_TOKEN` 환경 변수를 설정한다.
 
+## 호출량 제한과 로그
+
+- IP당 1분에 5회(`RATE_LIMIT_PER_MINUTE`로 변경). 넘으면 `429 RATE_LIMITED`와 `Retry-After`. 입력 오류는 세지 않는다.
+- 제한 기록은 메모리에 있어 서버를 다시 켜면 초기화되고, 프로세스를 여러 개 띄우면 각각 따로 센다.
+- 프록시 뒤에 두면 프록시가 `X-Forwarded-For`를 보내야 사용자별로 센다. uvicorn은 기본으로 `127.0.0.1` 프록시만 믿는다. 로컬 Vite 프록시는 `xfwd: true`가 없으면 모두 같은 IP가 된다.
+- 로그에는 요청 ID, 상태, 처리 시간, 오류 코드만 남긴다. 예상하지 못한 오류는 `500 INTERNAL_ERROR`(팀 규격에 없는 코드).
+- 모든 응답에 `Cache-Control: no-store`를 붙인다.
+
 ## 구현 과정
 
 | 단계 | 내용 | 주요 파일 |
@@ -32,6 +40,7 @@ AI 서버를 다른 컴퓨터에 두면 양쪽에 같은 `AI_INTERNAL_TOKEN` 환
 | 2. 입력 검증 | 날짜·시각 형식, 1901년 이후, 미래 시각 거절, `INVALID_INPUT` 오류 | `app/validation.py` |
 | 3. 사주 계산 | `lunar-python`으로 네 기둥 계산 후 한글 변환 | `app/chart.py` |
 | 4. AI 연동 | `chart`를 AI 서버에 전달, 응답 검증, 전체 30초 제한, 오류 4종 처리 | `app/ai_client.py`, `fake_ai.py` |
+| 5. 보호 | 호출량 제한, `no-store`, 개인정보 없는 로그 | `app/rate_limit.py`, `app/observability.py` |
 
 ### 라이브러리 보정
 
@@ -40,6 +49,5 @@ AI 서버를 다른 컴퓨터에 두면 양쪽에 같은 `AI_INTERNAL_TOKEN` 환
 
 ### 남은 일
 
-- [ ] 5단계: 호출량 제한(429), `Cache-Control: no-store`, 개인정보 없는 로그
 - [ ] 6단계: 프런트·AI 서버와 실제 연동, 배포
 - [ ] 테스트에 쓴 절입 시각을 한국천문연구원 자료와 대조
